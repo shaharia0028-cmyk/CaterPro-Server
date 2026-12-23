@@ -76,3 +76,11 @@ export function assertOwnerOrAdmin(user: AuthUser, ownerId: ObjectId | string) {
     throw new AppError(403, "You cannot access this resource");
   }
 }
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: import("../types/index.js").AuthUser;
+    }
+  }
+}
