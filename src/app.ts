@@ -7,6 +7,7 @@ import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { generalLimiter } from "./middleware/rateLimit.js";
 import routes from "./routes/index.js";
+import { connectDb } from "./db/mongo.js";
 
 const app = express();
 
@@ -32,9 +33,21 @@ app.use(generalLimiter);
 app.get("/", (_req, res) => {
   res.json({ success: true, message: "CaterPro API is running" });
 });
+let dbReady: Promise<unknown> | null = null;
+app.use("/api/v1", async (_req, _res, next) => {
+  try {
+    dbReady ??= connectDb();
+    await dbReady;
+    next();
+  } catch (err) {
+    dbReady = null; // retry on the next request
+    next(err);
+  }
+});
 app.use("/api/v1", routes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
+
