@@ -14,6 +14,7 @@ export const COLLECTIONS = {
   notifications: "notifications",
   messages: "messages",
   chatLogs: "chatLogs",
+  wishlists: "wishlists",
 } as const;
 
 export async function connectDb(): Promise<Db> {
@@ -40,6 +41,7 @@ export async function closeDb() {
 async function ensureIndexes(database: Db) {
   const c = COLLECTIONS;
   await Promise.all([
+    database.collection(c.wishlists).createIndex({ customerId: 1, packageId: 1 }, { unique: true }),
     database.collection(c.packages).createIndexes([
       { key: { managerId: 1 } },
       { key: { categoryId: 1 } },

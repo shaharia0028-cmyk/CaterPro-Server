@@ -19,6 +19,8 @@ import {
   publicPackagesRouter,
 } from "../modules/packages/packages.routes.js";
 
+import wishlistRouter from "../modules/wishlist/wishlist.routes.js";
+
 const router = Router();
 
 router.get("/health", (_req, res) => {
@@ -49,6 +51,7 @@ router.use("/dashboard", dashboardRouter);
 router.use("/assistant", assistantRouter);
 router.use("/reviews", reviewsRouter);
 router.use("/profile", profileRouter);
+router.use("/wishlist", wishlistRouter);
 router.use("/payments", paymentCallbacksRouter);
 router.use("/payments", paymentsRouter);
 router.use("/admin/transactions", adminTransactionsRouter);
