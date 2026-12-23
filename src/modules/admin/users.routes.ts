@@ -119,4 +119,23 @@ router.patch(
   }),
 );
 
+/** Admin promotes a customer to Manager or Admin. */
+router.patch(
+  "/users/:id/role",
+  verifyJWT,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    const role = req.body?.role;
+    if (role !== "manager" && role !== "admin") throw new AppError(400, "Role must be manager or admin");
+    const id = toObjectId(String(req.params.id), "user id");
+    const result = await getDb()
+      .collection(COLLECTIONS.users)
+      .updateOne({ _id: id as any, role: { $in: ["customer", null] } }, { $set: { role, updatedAt: new Date() } });
+    if (!result.matchedCount) throw new AppError(404, "Customer not found");
+    // Sign the user out so the new role applies at the next login.
+    await getDb().collection("session").deleteMany({ userId: { $in: [id.toString(), id] as any[] } });
+    res.json({ success: true, data: { _id: id, role } });
+  }),
+);
+
 export default router;

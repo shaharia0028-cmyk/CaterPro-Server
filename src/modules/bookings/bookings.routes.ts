@@ -62,6 +62,18 @@ async function listBookings(user: AuthUser, q: ListBookingsQuery, extra: Documen
     filter.paymentStatus = { $in: ["Unpaid", "Pending", "Failed"] };
   }
   if (q.flagged) filter.flagged = true;
+  if (user.role === "admin") {
+    if (q.managerId) filter.managerId = new ObjectId(q.managerId);
+    if (q.date) {
+      const start = new Date(`${q.date}T00:00:00.000Z`);
+      filter.eventDate = { $gte: start, $lt: new Date(start.getTime() + 86_400_000) };
+    }
+    if (q.customer) {
+      const name = new RegExp(q.customer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const found = await getDb().collection(COLLECTIONS.users).find({ name }, { projection: { _id: 1 } }).toArray();
+      filter.customerId = { $in: found.map((u) => u._id) };
+    }
+  }
 
   const [result] = await bookings()
     .aggregate([

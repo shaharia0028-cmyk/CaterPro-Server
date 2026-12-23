@@ -45,6 +45,10 @@ export const listBookingsQuery = z.object({
   paymentStatus: z.preprocess(emptyToUndefined, z.enum(PAYMENT_STATUSES).optional()),
   awaitingPayment: z.preprocess(emptyToUndefined, z.enum(["true"]).optional()),
   flagged: z.preprocess(emptyToUndefined, z.enum(["true"]).optional()),
+  // Admin-only filters
+  customer: z.preprocess(emptyToUndefined, z.string().trim().max(80).optional()),
+  managerId: z.preprocess(emptyToUndefined, z.string().regex(/^[a-f0-9]{24}$/i).optional()),
+  date: z.preprocess(emptyToUndefined, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
   ...paginationFields(10, 50),
 });
 export type ListBookingsQuery = z.infer<typeof listBookingsQuery>;
