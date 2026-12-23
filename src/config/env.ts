@@ -27,6 +27,9 @@ const schema = z.object({
   GEMINI_MODEL: optional,
   GEMINI_BASE_URL: optional, // only for testing against a fake Gemini
 
+  SMTP_USER: optional, // Gmail address that sends the emails
+  SMTP_PASS: optional, // Gmail App Password
+
   SEED_MANAGER_EMAIL: optional,
   SEED_ADMIN_NAME: optional,
   SEED_ADMIN_EMAIL: optional,
