@@ -74,3 +74,19 @@ Env: `GEMINI_API_KEY`, `GEMINI_MODEL`.
 
 ## Reviews and profiles
 `POST /reviews` (customer; booking must be Completed and verified Paid; one review per booking), `GET /reviews/featured`, `GET /reviews/package/:id`. `GET/PATCH /profile`, `PATCH /profile/business` (name, phone, image and business details only; role and email can never be changed). All image links must be http(s).
+
+## CaterPro Server
+CaterPro is a catering service management platform: customers book packages and pay after the service is completed.
+
+- Live site: https://cater-pro-client-eight.vercel.app
+- Server API: https://cater-pro-server-cfzw.vercel.app
+
+## Key features
+- JWT verification with role-based middleware
+- Booking workflow with server-calculated totals and verified payments
+- MongoDB aggregation statistics, in-app and email notifications
+
+## npm packages
+Dependencies: cors, dotenv, express, express-rate-limit, helmet, jose, mongodb, morgan, nodemailer, zod
+
+Dev dependencies: @types/cors, @types/express, @types/morgan, @types/node, @types/nodemailer, tsx, typescript
