@@ -119,6 +119,29 @@ router.patch(
   }),
 );
 
+/** One manager or customer with their packages and bookings. */
+router.get(
+  "/users/:id",
+  verifyJWT,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    const id = toObjectId(String(req.params.id), "user id");
+    const db = getDb();
+    const user = await db.collection(COLLECTIONS.users).findOne({ _id: id as any }, { projection: userProjection });
+    if (!user) throw new AppError(404, "User not found");
+    const [packages, bookings] = await Promise.all([
+      db.collection(COLLECTIONS.packages).find({ managerId: id, isDeleted: false }, { projection: { name: 1, pricePerPerson: 1 } }).toArray(),
+      db
+        .collection(COLLECTIONS.bookings)
+        .find({ $or: [{ managerId: id }, { customerId: id }] }, { projection: { "packageSnapshot.name": 1, eventDate: 1, bookingStatus: 1, paymentStatus: 1, totalAmount: 1 } })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .toArray(),
+    ]);
+    res.json({ success: true, data: { user, packages, bookings } });
+  }),
+);
+
 /** Admin promotes a customer to Manager or Admin. */
 router.patch(
   "/users/:id/role",

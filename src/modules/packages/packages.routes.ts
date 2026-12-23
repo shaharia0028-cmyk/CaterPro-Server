@@ -209,6 +209,39 @@ adminPackagesRouter.get(
   }),
 );
 
+adminPackagesRouter.get(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const doc = await getDb()
+      .collection(COLLECTIONS.packages)
+      .findOne({ _id: toObjectId(String(req.params.id), "package id") as any, isDeleted: false });
+    if (!doc) throw new AppError(404, "Package not found");
+    res.json({ success: true, data: doc });
+  }),
+);
+
+adminPackagesRouter.patch(
+  "/:id",
+  validate(updatePackageSchema),
+  asyncHandler(async (req, res) => {
+    const { categoryId, ...rest } = req.body;
+    const set: Document = { ...rest, updatedAt: new Date() };
+    if (categoryId) {
+      await assertActiveCategory(categoryId);
+      set.categoryId = new ObjectId(categoryId);
+    }
+    const updated = await getDb()
+      .collection(COLLECTIONS.packages)
+      .findOneAndUpdate(
+        { _id: toObjectId(String(req.params.id), "package id") as any, isDeleted: false },
+        { $set: set },
+        { returnDocument: "after" },
+      );
+    if (!updated) throw new AppError(404, "Package not found");
+    res.json({ success: true, data: updated });
+  }),
+);
+
 adminPackagesRouter.patch(
   "/:id/visibility",
   validate(visibilitySchema),
