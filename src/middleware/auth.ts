@@ -1,3 +1,4 @@
+﻿/// <reference path="../types/express.d.ts" />
 import type { RequestHandler } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { ObjectId } from "mongodb";
