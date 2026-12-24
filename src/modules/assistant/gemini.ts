@@ -10,7 +10,7 @@ export interface ChatTurn {
 /** Calls Gemini. Throws on any problem so the caller can fall back to a database-only answer. */
 export async function askGemini(opts: { system: string; history: ChatTurn[]; prompt: string }): Promise<string> {
   const base = (env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com").replace(/\/$/, "");
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const res = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY! },
@@ -20,7 +20,7 @@ export async function askGemini(opts: { system: string; history: ChatTurn[]; pro
         ...opts.history.map((h) => ({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: h.content }] })),
         { role: "user", parts: [{ text: opts.prompt }] },
       ],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 600 },
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1500 },
     }),
     signal: AbortSignal.timeout(20_000),
   });

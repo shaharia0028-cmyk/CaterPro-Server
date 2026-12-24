@@ -91,6 +91,7 @@ export interface PaymentDoc {
   status: PaymentStatus;
   gatewayRef?: Record<string, unknown>;
   sessionKey?: string;
+  gatewayUrl?: string;
   note?: string;
   createdAt: Date;
   paidAt?: Date;

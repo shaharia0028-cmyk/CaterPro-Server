@@ -59,4 +59,6 @@ export const flagSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
+export const reportSchema = z.object({ reason: z.string().trim().min(5, "Please describe the problem").max(300) });
+
 export const adminCancelSchema = z.object({ note: z.string().trim().min(3).max(500) });

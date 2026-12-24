@@ -95,6 +95,17 @@ paymentsRouter.post(
     const amount = booking.totalAmount;
     const user = await getDb().collection(COLLECTIONS.users).findOne({ _id: customerId as any }, { projection: { phone: 1 } });
 
+    // A second tab or double click must not open a second charge.
+    const open = await payments().find({ bookingId: booking._id!, status: "Pending" }).sort({ createdAt: -1 }).limit(5).toArray();
+    for (const attempt of open) {
+      const { outcome } = await settleFromGateway(attempt.transactionId);
+      if (outcome === "paid" || outcome === "already_paid") throw new AppError(409, "This booking is already paid");
+    }
+    const recent = open.find((a) => a.gatewayUrl && Date.now() - a.createdAt.getTime() < 10 * 60_000);
+    if (recent) {
+      return void res.json({ success: true, data: { gatewayUrl: recent.gatewayUrl, transactionId: recent.transactionId } });
+    }
+
     const now = new Date();
     const payment: PaymentDoc = {
       bookingId: booking._id!,
@@ -124,7 +135,7 @@ paymentsRouter.post(
         },
         urls: { success: `${api}/success`, fail: `${api}/fail`, cancel: `${api}/cancel`, ipn: `${api}/ipn` },
       });
-      await payments().updateOne({ _id: inserted.insertedId as any }, { $set: { sessionKey: session.sessionKey } });
+      await payments().updateOne({ _id: inserted.insertedId as any }, { $set: { sessionKey: session.sessionKey, gatewayUrl: session.gatewayUrl } });
       res.json({ success: true, data: { gatewayUrl: session.gatewayUrl, transactionId: payment.transactionId } });
     } catch (e) {
       await failAttempt({ ...payment, _id: inserted.insertedId }, "Could not start the gateway session");
@@ -205,7 +216,17 @@ const historyHandler = asyncHandler(async (req, res) => {
               },
             },
             { $unwind: { path: "$customer", preserveNullAndEmptyArrays: true } },
-            { $project: { gatewayRef: 0, sessionKey: 0 } },
+            {
+              $lookup: {
+                from: COLLECTIONS.users,
+                localField: "managerId",
+                foreignField: "_id",
+                as: "manager",
+                pipeline: [{ $project: { name: 1, businessName: 1 } }],
+              },
+            },
+            { $unwind: { path: "$manager", preserveNullAndEmptyArrays: true } },
+            { $project: { gatewayRef: 0, sessionKey: 0, gatewayUrl: 0 } },
           ],
           total: [{ $count: "n" }],
           paid: [{ $match: { status: "Paid" } }, { $group: { _id: null, amount: { $sum: "$amount" }, count: { $sum: 1 } } }],

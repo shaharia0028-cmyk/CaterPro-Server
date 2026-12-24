@@ -3,6 +3,7 @@ import type { Requirements } from "./extract.js";
 export interface PackageHit {
   _id: string;
   name: string;
+  description?: string;
   pricePerPerson: number;
   minGuests: number;
   image?: string;
@@ -36,7 +37,12 @@ export function describeRequirements(r: Requirements) {
 }
 
 /** Used when Gemini is not configured or fails. Built only from database results. */
-export function fallbackReply(r: Requirements, hits: PackageHit[], relaxed: string[]): string {
+export function fallbackReply(r: Requirements, hits: PackageHit[], relaxed: string[], named = false): string {
+  if (named && hits.length) {
+    return hits
+      .map((h) => `${h.name}: ${tk(h.pricePerPerson)} per person, minimum ${h.minGuests} guests.\nIncludes: ${h.menu?.join(", ") || "see the package page"}`)
+      .join("\n\n");
+  }
   const need = describeRequirements(r);
   if (!hits.length) {
     return `I could not find a published package that matches${need ? ` (${need})` : ""}. Try a higher budget, fewer guests or a different occasion, or browse all packages to see what is available.`;
@@ -54,7 +60,7 @@ export function buildPrompt(message: string, r: Requirements, hits: PackageHit[]
     `USER MESSAGE: ${message}`,
     `UNDERSTOOD NEEDS: ${describeRequirements(r) || "none stated"}`,
     relaxed.length ? `NOTE: no exact match, so these filters were relaxed: ${relaxed.join(", ")}` : "",
-    `PACKAGES (the only packages you may mention): ${JSON.stringify(hits.map((h) => ({ name: h.name, pricePerPerson: h.pricePerPerson, minGuests: h.minGuests, category: h.category, caterer: h.caterer, menu: h.menu })))}`,
+    `PACKAGES (the only packages you may mention): ${JSON.stringify(hits.map((h) => ({ name: h.name, description: h.description, pricePerPerson: h.pricePerPerson, minGuests: h.minGuests, category: h.category, caterer: h.caterer, menu: h.menu })))}`,
     `HOW IT WORKS:\n${howItWorks}`,
   ]
     .filter(Boolean)

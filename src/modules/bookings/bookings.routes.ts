@@ -15,6 +15,7 @@ import {
   createBookingSchema,
   flagSchema,
   listBookingsQuery,
+  reportSchema,
   statusUpdateSchema,
   type ListBookingsQuery,
 } from "./bookings.schema.js";
@@ -85,7 +86,7 @@ async function listBookings(user: AuthUser, q: ListBookingsQuery, extra: Documen
             { $skip: (q.page - 1) * q.limit },
             { $limit: q.limit },
             ...personLookups,
-            { $project: { statusHistory: 0, "packageSnapshot.menuItems": 0 } },
+            { $project: { statusHistory: 0, "packageSnapshot.menuItems": 0, ...(user.role === "customer" && { flagReason: 0 }) } },
           ],
           total: [{ $count: "n" }],
         },
@@ -208,6 +209,7 @@ bookingsRouter.get(
     const review = await getDb()
       .collection(COLLECTIONS.reviews)
       .findOne({ bookingId: id }, { projection: { rating: 1, comment: 1, createdAt: 1 } });
+    if (user.role === "customer") delete doc.flagReason; // may hold the other party's report
     res.json({ success: true, data: { ...doc, dateConflicts, review: review ?? null } });
   }),
 );
@@ -235,6 +237,28 @@ bookingsRouter.patch(
     if (!updated) throw new AppError(409, "This booking was just updated. Refresh and try again");
     await notify(booking.managerId, "booking_cancelled", `A customer cancelled the request for ${booking.packageSnapshot.name}`, id);
     res.json({ success: true, data: updated });
+  }),
+);
+
+/** Customer or manager reports a problem. It lands in the admin's flagged list. */
+bookingsRouter.patch(
+  "/:id/report",
+  requireRole("customer", "manager"),
+  validate(reportSchema),
+  asyncHandler(async (req, res) => {
+    const id = toObjectId(String(req.params.id), "booking id");
+    const booking = await findVisible(req.user!, id);
+    const result = await bookings().updateOne(
+      { _id: id as any, flagged: { $ne: true } },
+      { $set: { flagged: true, flagReason: `Reported by ${req.user!.role}: ${req.body.reason}`, updatedAt: new Date() } },
+    );
+    if (!result.modifiedCount) throw new AppError(409, "This booking is already under review");
+
+    const admins = await getDb().collection(COLLECTIONS.users).find({ role: "admin" }, { projection: { _id: 1 } }).toArray();
+    await Promise.all(
+      admins.map((a) => notify(a._id, "booking_reported", `Issue reported on ${booking.packageSnapshot.name}`, id)),
+    );
+    res.json({ success: true });
   }),
 );
 

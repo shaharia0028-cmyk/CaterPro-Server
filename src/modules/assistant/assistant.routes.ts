@@ -7,7 +7,7 @@ import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { SORTS, buildPublicFilter, getInactiveManagerIds, paginatePackages } from "../packages/packages.query.js";
 import type { PublicPackagesQuery } from "../packages/packages.schema.js";
-import { HOW_IT_WORKS, extractRequirements, hasSearchIntent, isHowItWorks, needsGuestCount, type Requirements } from "./extract.js";
+import { HOW_IT_WORKS, extractWithHistory, hasSearchIntent, isHowItWorks, mentionsPackage, needsGuestCount, type Requirements } from "./extract.js";
 import { askGemini, isGeminiConfigured } from "./gemini.js";
 import { SYSTEM_PROMPT, buildPrompt, fallbackReply, type PackageHit } from "./reply.js";
 
@@ -53,16 +53,34 @@ async function findPackages(r: Requirements) {
   return { hits: [] as any[], relaxed: [] as string[] };
 }
 
+/** Published packages that the message names, with their full menu. */
+async function findNamedPackages(message: string) {
+  const filter = buildPublicFilter({ sort: "newest", page: 1, limit: 3 }, await getInactiveManagerIds());
+  const col = getDb().collection(COLLECTIONS.packages);
+  const names = await col.find(filter, { projection: { name: 1 } }).toArray();
+  const ids = names.filter((p) => mentionsPackage(message, String(p.name))).slice(0, 3).map((p) => p._id);
+  if (!ids.length) return [];
+  const [{ data }, full] = await Promise.all([
+    paginatePackages({ _id: { $in: ids } }, SORTS.newest, 1, 3),
+    col.find({ _id: { $in: ids } }, { projection: { menuItems: 1 } }).toArray(),
+  ]);
+  return data.map((p: any) => ({
+    ...p,
+    menuPreview: full.find((f) => String(f._id) === String(p._id))?.menuItems?.map((m: any) => m.name) ?? p.menuPreview,
+  }));
+}
+
 router.post(
   "/chat",
   aiLimiter,
   validate(bodySchema),
   asyncHandler(async (req, res) => {
     const { message, history = [] } = req.body as z.infer<typeof bodySchema>;
-    const r = extractRequirements(message);
+    const r = extractWithHistory(message, history.filter((h) => h.role === "user").map((h) => h.content));
+    const named = await findNamedPackages(message);
 
     // A total budget without a guest count cannot be turned into a per-person price.
-    if (needsGuestCount(r)) {
+    if (!named.length && needsGuestCount(r)) {
       return res.json({
         success: true,
         reply: `Happy to help within a ${r.budget!.toLocaleString("en-US")} BDT budget. How many guests are you expecting? I will work out the price per person.`,
@@ -72,12 +90,13 @@ router.post(
 
     let hits: PackageHit[] = [];
     let relaxed: string[] = [];
-    if (hasSearchIntent(r)) {
-      const found = await findPackages(r);
+    if (named.length || hasSearchIntent(r)) {
+      const found = named.length ? { hits: named, relaxed: [] as string[] } : await findPackages(r);
       relaxed = found.relaxed;
       hits = found.hits.map((p: any) => ({
         _id: String(p._id),
         name: p.name,
+        description: p.description,
         pricePerPerson: p.pricePerPerson,
         minGuests: p.minGuests,
         image: p.image,
@@ -96,10 +115,10 @@ router.post(
         source = "gemini";
       } catch (e) {
         console.error("Gemini failed, using database answer:", (e as Error).message);
-        reply = faq ? HOW_IT_WORKS : hasSearchIntent(r) ? fallbackReply(r, hits, relaxed) : defaultReply();
+        reply = faq ? HOW_IT_WORKS : hits.length || hasSearchIntent(r) ? fallbackReply(r, hits, relaxed, named.length > 0) : defaultReply();
       }
     } else {
-      reply = faq ? HOW_IT_WORKS : hasSearchIntent(r) ? fallbackReply(r, hits, relaxed) : defaultReply();
+      reply = faq ? HOW_IT_WORKS : hits.length || hasSearchIntent(r) ? fallbackReply(r, hits, relaxed, named.length > 0) : defaultReply();
     }
 
     res.json({

@@ -55,6 +55,33 @@ export function extractRequirements(message: string): Requirements {
   return req;
 }
 
+/** Fills what the current message leaves out from earlier user messages (newest wins). */
+export function extractWithHistory(message: string, earlier: string[]): Requirements {
+  const current = extractRequirements(message);
+  if (!hasSearchIntent(current)) return current; // small talk or FAQ: do not repeat an old search
+
+  const merged: Requirements = { budgetIsPerPerson: false, keywords: [] };
+  for (const r of [...earlier.map(extractRequirements), current]) {
+    if (r.guests !== undefined) merged.guests = r.guests;
+    if (r.budget !== undefined) {
+      merged.budget = r.budget;
+      merged.budgetIsPerPerson = r.budgetIsPerPerson;
+    }
+    if (r.categoryHint) merged.categoryHint = r.categoryHint;
+    if (r.keywords.length) merged.keywords = r.keywords;
+  }
+  if (merged.budget !== undefined) {
+    if (merged.budgetIsPerPerson) merged.maxPricePerPerson = merged.budget;
+    else if (merged.guests) merged.maxPricePerPerson = Math.floor((merged.budget / merged.guests) * 100) / 100;
+  }
+  return merged;
+}
+
+const plain = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\bpackage\b/g, " ").replace(/\s+/g, " ").trim()} `;
+
+/** True when the message mentions this package by name ("the Royal Feast package"). */
+export const mentionsPackage = (message: string, name: string) => plain(name).trim().length >= 4 && plain(message).includes(plain(name));
+
 export const hasSearchIntent = (r: Requirements) =>
   r.guests !== undefined || r.budget !== undefined || r.categoryHint !== undefined || r.keywords.length > 0;
 
