@@ -4,7 +4,7 @@ Express + TypeScript + MongoDB API for the CaterPro catering management platform
 
 ## Setup
 1. `npm install`
-2. Copy `.env.example` to `.env` and fill in the values.
+2. Create `.env` (never commit it) with: `PORT`, `CLIENT_URL`, `SERVER_URL`, `MONGODB_URI`, `DB_NAME`, `BETTER_AUTH_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_IS_LIVE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SMTP_USER`, `SMTP_PASS`.
 3. `npm run dev` (development) or `npm run build && npm start` (production)
 
 ## Structure
